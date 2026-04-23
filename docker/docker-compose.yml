@@ -1,0 +1,87 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: dfs-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Varun%40%23%249901
+      POSTGRES_DB: shardfs_metadata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../scripts/init-db.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  metadata-server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.metadata
+    container_name: dfs-metadata
+    ports:
+      - "8000:8000"
+    environment:
+      METADATA_PORT: 8000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: Varun%40%23%249901
+      DB_NAME: shardfs_metadata
+      CHUNK_SIZE_MB: 4
+      REPLICATION_FACTOR: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../:/app
+
+  storage-node-1:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.storage
+    container_name: dfs-storage-1
+    ports:
+      - "9001:9001"
+    environment:
+      STORAGE_PORT: 9001
+      STORAGE_DATA_DIR: /data
+    volumes:
+      - storage1_data:/data
+
+  storage-node-2:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.storage
+    container_name: dfs-storage-2
+    ports:
+      - "9002:9002"
+    environment:
+      STORAGE_PORT: 9002
+      STORAGE_DATA_DIR: /data
+    volumes:
+      - storage2_data:/data
+
+  storage-node-3:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.storage
+    container_name: dfs-storage-3
+    ports:
+      - "9003:9003"
+    environment:
+      STORAGE_PORT: 9003
+      STORAGE_DATA_DIR: /data
+    volumes:
+      - storage3_data:/data
+
+volumes:
+  postgres_data:
+  storage1_data:
+  storage2_data:
+  storage3_data:
